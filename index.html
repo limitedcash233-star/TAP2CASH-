@@ -3575,7 +3575,15 @@ function renderHistory() {
 
     }
 
-    list.innerHTML = txHistory.map(function(tx, i) {
+    // Never display old pending/hold withdrawals in the activity list.
+    var visibleHistory = txHistory.filter(function(tx) {
+        return !(tx.type === 'withdraw' && (tx.status === 'processing' || tx.status === 'submitted' || tx.status === 'pending'));
+    });
+    if (visibleHistory.length === 0) {
+        list.innerHTML = '<div class="history-empty"><div class="history-empty-icon">📋</div><div>No completed activity yet</div></div>';
+        return;
+    }
+    list.innerHTML = visibleHistory.map(function(tx, i) {
         var isProcessing = tx.status === 'processing';
         var isSubmitted = tx.status === 'submitted';
         var isFailed = tx.status === 'failed';
@@ -3842,9 +3850,9 @@ function handleWithdraw() {
 
     }
 
-    // Minimum withdrawal amount is ₦20,000
-    if (amount < 20000) {
-        showToast('Minimum withdrawal amount is ₦20,000', '');
+    // Withdrawals must be strictly greater than ₦20,000.
+    if (amount <= 20000) {
+        showToast('You can only withdraw more than ₦20,000.', '');
         return;
     }
 
@@ -3855,16 +3863,6 @@ function handleWithdraw() {
         return;
 
     }
-
-    if (amount < 20000) {
-
-        showToast('Minimum withdrawal amount is ₦20,000', '');
-
-        return;
-
-    }
-
-
 
     // Save details and go to confirm screen
 
@@ -3971,33 +3969,8 @@ function continueToPaymentAfterNotice() {
     const notice = document.getElementById('withdrawalSecurityNotice');
     if (notice) notice.remove();
 
-    // Add Processing entry to history when PROCEED is clicked
-    // Always add new processing entry - allow multiple withdrawals
-    var entry = {
-        type: 'withdraw',
-        status: 'processing',
-        title: 'Withdrawal to ' + (pendingWithdrawal.bankName || 'Bank'),
-        amount: '₦' + (pendingWithdrawal.amount || 0).toLocaleString(),
-        time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
-        pendingWithdrawal: Object.assign({}, pendingWithdrawal)
-    };
-    txHistory.unshift(entry);
-
-    // Deduct naira and coins immediately when processing starts
-    nairaBalance = Math.max(0, nairaBalance - (pendingWithdrawal.amount || 0));
-    coinCount = Math.max(0, coinCount - Math.ceil((pendingWithdrawal.amount || 0) / NAIRA_PER_COIN));
-    updateDashboard();
-
-    // Save
-    if (currentUser) {
-        currentUser.txHistory = txHistory;
-        currentUser.nairaBalance = nairaBalance;
-        currentUser.coinCount = coinCount;
-        users[currentUser.phone] = currentUser;
-        saveUsers();
-    } else {
-        sessionStorage.setItem('tap2cash_txHistory', JSON.stringify(txHistory));
-    }
+    // Do not create a pending/hold history entry and do not deduct the balance
+    // merely because the user started a withdrawal. Record the final result only.
 
     document.getElementById('confirmScreen').classList.remove('active');
     document.getElementById('paymentScreen').classList.add('active');
@@ -4156,17 +4129,16 @@ function startProcessingAnimation() {
     setTimeout(function() {
         screen.classList.remove('active');
 
-        // Refund coins and naira back to user
-        nairaBalance += (pendingWithdrawal.amount || 0);
-        coinCount += Math.ceil((pendingWithdrawal.amount || 0) / NAIRA_PER_COIN);
+        // No balance deduction was made, so no refund is necessary.
+        // Add a single final failed record; never leave a withdrawal on hold.
+        txHistory.unshift({
+            type: 'withdraw',
+            status: 'failed',
+            title: 'Failed — ' + (pendingWithdrawal.bankName || 'Bank'),
+            amount: '₦' + (pendingWithdrawal.amount || 0).toLocaleString(),
+            time: new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})
+        });
         updateDashboard();
-
-        // Update history entry to failed
-        var processingIdx = txHistory.findIndex(function(tx) { return tx.status === 'processing'; });
-        if (processingIdx !== -1) {
-            txHistory[processingIdx].status = 'failed';
-            txHistory[processingIdx].title = 'Failed — ' + (pendingWithdrawal.bankName || 'Bank');
-        }
         if (currentUser) {
             currentUser.txHistory = txHistory;
             currentUser.nairaBalance = nairaBalance;
