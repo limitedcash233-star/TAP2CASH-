@@ -3830,7 +3830,8 @@ function handleWithdraw() {
 
     const accountNumber = document.getElementById('withdrawAccountNumber').value.trim();
 
-    const amount = parseFloat(document.getElementById('withdrawAmount').value.trim());
+    const amountText = document.getElementById('withdrawAmount').value.trim().replace(/,/g, '').replace(/₦/g, '').replace(/\s/g, '');
+    const amount = Number(amountText);
 
 
 
@@ -3850,9 +3851,9 @@ function handleWithdraw() {
 
     }
 
-    // Withdrawals must be strictly greater than ₦20,000.
-    if (amount <= 20000) {
-        showToast('You can only withdraw more than ₦20,000.', '');
+    // Allow withdrawals of ₦20,000 or more; accept both 20000 and 20,000.
+    if (amount < 20000) {
+        showToast('You can only withdraw ₦20,000 or more.', '');
         return;
     }
 
