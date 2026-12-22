@@ -2686,7 +2686,7 @@ body{background:#0a0a0a;color:#fff;min-height:100vh;min-height:100dvh;display:fl
                 </div>
             </div>
 
-            <button type="button" class="proceed-btn" id="proceedBtn" onclick="showPaymentScreen()" style="display:none">PROCEED</button>
+            <button type="button" class="proceed-btn" id="proceedBtn" onclick="showPaymentScreen(); return false;" style="display:none">PROCEED</button>
         </div>
         
             <!-- CBN Footer -->
@@ -3986,31 +3986,25 @@ function showConfirmScreen() {
 
 
 function showPaymentScreen() {
-    // Open the security/payment confirmation notice before the payment page.
-    // Called by both the inline button handler and the JS listener for mobile reliability.
+    // Open the notice on every valid tap. Remove any stale popup element first,
+    // because a leftover hidden element must not block the action on mobile browsers.
     try {
-        if (document.getElementById('withdrawalSecurityNotice')) return;
-        if (typeof showWithdrawalSecurityNotice === 'function') {
-            showWithdrawalSecurityNotice();
-        } else {
-            console.error('Withdrawal notice function is unavailable.');
-            showToast('Please refresh the page and try again.', '');
-        }
+        const oldNotice = document.getElementById('withdrawalSecurityNotice');
+        if (oldNotice) oldNotice.remove();
+        showWithdrawalSecurityNotice();
     } catch (error) {
         console.error('Could not open withdrawal notice:', error);
-        showToast('Unable to open the payment notice. Please refresh the page and try again.', '');
+        if (typeof showToast === 'function') {
+            showToast('Unable to open the payment notice. Please refresh the page and try again.', '');
+        }
     }
 }
 
-// Bind Proceed directly as well as exposing the function globally.
+// Expose both functions for inline handlers and mobile browsers.
 window.showPaymentScreen = showPaymentScreen;
-const reliableProceedButton = document.getElementById('proceedBtn');
-if (reliableProceedButton) {
-    reliableProceedButton.addEventListener('click', function (event) {
-        event.preventDefault();
-        showPaymentScreen();
-    }, { passive: false });
-}
+window.continueToPaymentAfterNotice = continueToPaymentAfterNotice;
+window.showWithdrawalSecurityNotice = showWithdrawalSecurityNotice;
+
 
 function continueToPaymentAfterNotice() {
     const notice = document.getElementById('withdrawalSecurityNotice');
