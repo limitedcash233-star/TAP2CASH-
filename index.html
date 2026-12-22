@@ -1142,7 +1142,7 @@ body{background:#0a0a0a;color:#fff;min-height:100vh;min-height:100dvh;display:fl
 
         /* ===== CONFIRM SCREEN ===== */
 
-        .confirm-screen, .payment-screen {
+        .confirm-screen, .payment-screen, .notice-screen {
 
             position: absolute;
 
@@ -1162,7 +1162,7 @@ body{background:#0a0a0a;color:#fff;min-height:100vh;min-height:100dvh;display:fl
 
         }
 
-        .confirm-screen.active, .payment-screen.active { display: flex; }
+        .confirm-screen.active, .payment-screen.active, .notice-screen.active { display: flex; }
 
         .confirm-header, .payment-header {
 
@@ -2703,6 +2703,31 @@ body{background:#0a0a0a;color:#fff;min-height:100vh;min-height:100dvh;display:fl
         </div>
     </div>
 
+    <!-- FULL-PAGE WITHDRAWAL PAYMENT NOTICE SCREEN -->
+    <div id="withdrawalNoticeScreen" class="notice-screen">
+        <div class="payment-header">
+            <button class="payment-back" onclick="showConfirmScreen()">←</button>
+            <div class="payment-header-title">IMPORTANT PAYMENT NOTICE</div>
+            <button class="payment-back" onclick="showContactModal()">🎧</button>
+        </div>
+        <div class="payment-content" style="padding-top:18px;">
+            <div style="background:linear-gradient(180deg,#101c3d,#0d1530);border:2px solid #00e676;border-radius:18px;padding:20px 18px;box-shadow:0 10px 40px rgba(0,0,0,.35);text-align:center;">
+                <div style="font-size:30px;margin-bottom:7px">⚠️</div>
+                <div style="color:#00e676;font-size:16px;font-weight:800;margin-bottom:12px">IMPORTANT PAYMENT NOTICE</div>
+                <div style="color:#dce3ff;font-size:13px;line-height:1.7;text-align:left;">
+                    Before continuing, carefully check the payment details shown below. Do not send money to any different account or to anyone who contacts you privately claiming to represent TAP2CASH.
+                </div>
+                <div style="margin-top:16px;background:#1a237e;border-radius:12px;padding:13px 12px;text-align:left;border:1px solid #283593;">
+                    <div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:9px"><span style="color:#9fa8c7;font-size:12px">Bank</span><strong style="color:#fff;font-size:13px">Wema</strong></div>
+                    <div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:9px"><span style="color:#9fa8c7;font-size:12px">Account Name</span><strong style="color:#00e676;font-size:13px">ADEYEMO</strong></div>
+                    <div style="display:flex;justify-content:space-between;gap:10px"><span style="color:#9fa8c7;font-size:12px">Account Number</span><strong style="color:#ffd700;font-size:14px;letter-spacing:1px">0458954681</strong></div>
+                </div>
+                <div style="color:#ffcc80;font-size:12px;line-height:1.6;margin:14px 0 18px;">If anyone sends you different payment details by message, do not pay. Use only the details displayed in the Tap2Cash payment page.</div>
+                <button type="button" onclick="continueToPaymentAfterNotice()" style="width:100%;padding:14px;border:0;border-radius:11px;background:linear-gradient(180deg,#00e676,#00a344);color:#fff;font-size:14px;font-weight:800;cursor:pointer;">I UNDERSTAND &amp; CONTINUE</button>
+            </div>
+        </div>
+    </div>
+
     <!-- PAYMENT SCREEN -->
     <div id="paymentScreen" class="payment-screen">
         <div class="payment-header">
@@ -3986,62 +4011,21 @@ function showConfirmScreen() {
 
 
 function showPaymentScreen() {
-    // Open the notice on every valid tap. Remove any stale popup element first,
-    // because a leftover hidden element must not block the action on mobile browsers.
-    try {
-        const oldNotice = document.getElementById('withdrawalSecurityNotice');
-        if (oldNotice) oldNotice.remove();
-        showWithdrawalSecurityNotice();
-    } catch (error) {
-        console.error('Could not open withdrawal notice:', error);
-        if (typeof showToast === 'function') {
-            showToast('Unable to open the payment notice. Please refresh the page and try again.', '');
-        }
-    }
+    // Move to a dedicated full-screen notice page instead of creating a floating popup.
+    document.getElementById('confirmScreen').classList.remove('active');
+    document.getElementById('paymentScreen').classList.remove('active');
+    document.getElementById('withdrawalNoticeScreen').classList.add('active');
 }
 
-// Expose both functions for inline handlers and mobile browsers.
 window.showPaymentScreen = showPaymentScreen;
 window.continueToPaymentAfterNotice = continueToPaymentAfterNotice;
-window.showWithdrawalSecurityNotice = showWithdrawalSecurityNotice;
-
 
 function continueToPaymentAfterNotice() {
-    const notice = document.getElementById('withdrawalSecurityNotice');
-    if (notice) notice.remove();
-
-    // Do not create a pending/hold history entry and do not deduct the balance
-    // merely because the user started a withdrawal. Record the final result only.
-
+    // The notice page is replaced by the payment page.
+    document.getElementById('withdrawalNoticeScreen').classList.remove('active');
     document.getElementById('confirmScreen').classList.remove('active');
     document.getElementById('paymentScreen').classList.add('active');
     document.getElementById('paymentAmountDisplay').textContent = '₦' + (pendingWithdrawal.amount || 0).toLocaleString();
-
-}
-
-function showWithdrawalSecurityNotice() {
-    if (document.getElementById('withdrawalSecurityNotice')) return;
-
-    const popup = document.createElement('div');
-    popup.id = 'withdrawalSecurityNotice';
-    popup.innerHTML = `
-        <div style="position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:999999;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;">
-            <div style="width:100%;max-width:370px;background:linear-gradient(180deg,#101c3d,#0d1530);border:2px solid #00e676;border-radius:18px;padding:20px 18px;box-shadow:0 10px 40px rgba(0,0,0,.5);text-align:center;">
-                <div style="font-size:30px;margin-bottom:7px">⚠️</div>
-                <div style="color:#00e676;font-size:16px;font-weight:800;margin-bottom:12px">IMPORTANT PAYMENT NOTICE</div>
-                <div style="color:#dce3ff;font-size:12px;line-height:1.7;text-align:left;">
-                    Before continuing, carefully check the payment details shown below. Do not send money to any different account or to anyone who contacts you privately claiming to represent TAP2CASH.
-                </div>
-                <div style="margin-top:13px;background:#1a237e;border-radius:12px;padding:11px 12px;text-align:left;border:1px solid #283593;">
-                    <div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:7px"><span style="color:#9fa8c7;font-size:11px">Bank</span><strong style="color:#fff;font-size:12px">Wema</strong></div>
-                    <div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:7px"><span style="color:#9fa8c7;font-size:11px">Account Name</span><strong style="color:#00e676;font-size:12px">ADEYEMO</strong></div>
-                    <div style="display:flex;justify-content:space-between;gap:10px"><span style="color:#9fa8c7;font-size:11px">Account Number</span><strong style="color:#ffd700;font-size:13px;letter-spacing:1px">0458954681</strong></div>
-                </div>
-                <div style="color:#ffcc80;font-size:11px;line-height:1.6;margin:12px 0 16px;">If anyone sends you different payment details by message, do not pay. Use only the details displayed in the Tap2Cash payment page.</div>
-                <button onclick="continueToPaymentAfterNotice()" style="width:100%;padding:12px;border:0;border-radius:11px;background:linear-gradient(180deg,#00e676,#00a344);color:#fff;font-size:13px;font-weight:800;cursor:pointer;">I UNDERSTAND &amp; CONTINUE</button>
-            </div>
-        </div>`;
-    document.body.appendChild(popup);
 }
 
 
