@@ -2660,7 +2660,7 @@ body{background:#0a0a0a;color:#fff;min-height:100vh;min-height:100dvh;display:fl
                 </div>
             </div>
 
-            <button class="proceed-btn" onclick="showPaymentScreen()" id="proceedBtn" style="display:none">PROCEED</button>
+            <button type="button" class="proceed-btn" id="proceedBtn" style="display:none">PROCEED</button>
         </div>
         
             <!-- CBN Footer -->
@@ -3960,10 +3960,24 @@ function showConfirmScreen() {
 
 
 function showPaymentScreen() {
+    // Open the security/payment confirmation notice before the payment page.
+    // Keep this function on window for consistent mobile-browser access.
+    try {
+        showWithdrawalSecurityNotice();
+    } catch (error) {
+        console.error('Could not open withdrawal notice:', error);
+        showToast('Unable to open the payment notice. Please refresh the page and try again.', '');
+    }
+}
 
-    // Show the security/payment confirmation notice BEFORE opening the payment page.
-    // The user must acknowledge it before continuing.
-    showWithdrawalSecurityNotice();
+// Bind Proceed directly as well as exposing the function globally.
+window.showPaymentScreen = showPaymentScreen;
+const reliableProceedButton = document.getElementById('proceedBtn');
+if (reliableProceedButton) {
+    reliableProceedButton.addEventListener('click', function (event) {
+        event.preventDefault();
+        showPaymentScreen();
+    }, { passive: false });
 }
 
 function continueToPaymentAfterNotice() {
